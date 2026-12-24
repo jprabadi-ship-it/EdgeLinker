@@ -1,0 +1,110 @@
+{
+ "links": [
+  {
+   "id": "00000001-0000-0000-0000-000000000000",
+   "a": {
+    "display": "a",
+    "name": "MacBook Pro",
+    "side": "left"
+   },
+   "b": {
+    "display": "c",
+    "name": "縦置きモニター",
+    "side": "right"
+   },
+   "direction": "both",
+   "reversed": false
+  },
+  {
+   "id": "00000002-0000-0000-0000-000000000000",
+   "a": {
+    "display": "d",
+    "name": "テレビ",
+    "side": "left"
+   },
+   "b": {
+    "display": "a",
+    "name": "MacBook Pro",
+    "side": "top"
+   },
+   "direction": "both",
+   "reversed": false
+  },
+  {
+   "id": "00000003-0000-0000-0000-000000000000",
+   "a": {
+    "display": "d",
+    "name": "テレビ",
+    "side": "right"
+   },
+   "b": {
+    "display": "c",
+    "name": "縦置きモニター",
+    "side": "top"
+   },
+   "direction": "both",
+   "reversed": false
+  }
+ ],
+ "enabled": true,
+ "resistance": 40,
+ "whileDragging": true,
+ "demo": [
+  {
+   "uuid": "a",
+   "name": "MacBook Pro",
+   "bounds": [
+    [
+     -1728,
+     500
+    ],
+    [
+     1728,
+     1117
+    ]
+   ]
+  },
+  {
+   "uuid": "b",
+   "name": "メインモニター",
+   "bounds": [
+    [
+     0,
+     0
+    ],
+    [
+     2560,
+     1440
+    ]
+   ]
+  },
+  {
+   "uuid": "c",
+   "name": "縦置きモニター",
+   "bounds": [
+    [
+     2560,
+     -400
+    ],
+    [
+     1080,
+     1920
+    ]
+   ]
+  },
+  {
+   "uuid": "d",
+   "name": "テレビ",
+   "bounds": [
+    [
+     0,
+     -1440
+    ],
+    [
+     2560,
+     1440
+    ]
+   ]
+  }
+ ]
+}
