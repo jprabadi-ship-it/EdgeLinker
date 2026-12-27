@@ -6,6 +6,7 @@ import SwiftUI
 //   ui --config <json> click <png> x,y x,y …     その位置を順にクリックして、できた接続を出す
 //                                                x,y>x,y はドラッグ
 //   ui --config <json> cross                     接続した辺を押して、実際のポインタが移るかを見る（最後に元の位置へ戻す）
+//                                                --at 0.1 で辺のどこを押すかを変える（向きの確認。既定は真ん中）
 let args = CommandLine.arguments
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
@@ -52,11 +53,12 @@ if args.contains("cross") {
     let watcher = Watcher(); watcher.apply(store)
     func now() -> CGPoint { CGEvent(source: nil)!.location }
     let home = now(); var bad = 0
+    let at = args.firstIndex(of: "--at").map { CGFloat(Double(args[$0 + 1])!) } ?? 0.5
     for link in store.links {
         for (from, to, ok) in [(link.a, link.b, link.direction != .bToA), (link.b, link.a, link.direction != .aToB)] {
             guard ok, let f = store.layout.resolve(from), let t = store.layout.resolve(to),
                   let seg = store.layout.freeSegments(f).first, let target = store.layout.display(t.display) else { continue }
-            let b = store.layout.display(f.display)!.bounds, m = (seg.lowerBound + seg.upperBound) / 2
+            let b = store.layout.display(f.display)!.bounds, m = seg.lowerBound + (seg.upperBound - seg.lowerBound) * at
             let (p, d): (CGPoint, CGVector) = switch f.side {
             case .left: (CGPoint(x: b.minX, y: m), CGVector(dx: -15, dy: 0))
             case .right: (CGPoint(x: b.maxX - 1, y: m), CGVector(dx: 15, dy: 0))

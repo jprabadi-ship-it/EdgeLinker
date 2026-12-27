@@ -83,7 +83,9 @@ check("主画面 右下 → 縦画面の下の端", land(main_, .right, 1189, ta
 check("テレビ 右上 → 縦画面の上の端", land(tv, .right, -1211, tall, .left) == CGPoint(x: 2562, y: -979), land(tv, .right, -1211, tall, .left))
 check("主画面 左下 → iPad の下の端", land(main_, .left, 1278, pad, .right) == CGPoint(x: -3, y: 1112), land(main_, .left, 1278, pad, .right))
 check("テレビ 左 → iPad の上の端", land(tv, .left, -720, pad, .right) == CGPoint(x: -3, y: 3), land(tv, .left, -720, pad, .right))
-check("iPad 上 → 主画面 上は、間の角から同じ距離", land(pad, .top, -382, main_, .top) == CGPoint(x: 382, y: 2), land(pad, .top, -382, main_, .top))
+check("iPad 上 → 主画面 上は、左右の向きを保つ", land(pad, .top, -1218, main_, .top) == CGPoint(x: 382, y: 2), land(pad, .top, -1218, main_, .top))
+check("iPad 上の右寄りは、主画面でも右寄り", land(pad, .top, -200, main_, .top) == CGPoint(x: 1400, y: 2), land(pad, .top, -200, main_, .top))
+check("縦に離れた 左 → 左は、上下の向きを保つ", land(tv, .left, -200, main_, .left) == CGPoint(x: 2, y: 1240) && land(tv, .left, -100, main_, .left) == CGPoint(x: 2, y: 1340), land(tv, .left, -200, main_, .left))
 check("テレビ 左 → iPad 上は、角を曲がる", land(tv, .left, -300, pad, .top) == CGPoint(x: -300, y: 2), land(tv, .left, -300, pad, .top))
 let chain = [Link(a: edge(tv, .left), b: edge(pad, .right), direction: .aToB), Link(a: edge(pad, .top), b: edge(main_, .top), direction: .aToB)]
 s = Sim(chain, at: CGPoint(x: 10, y: -1300)); s.move(-20, -12, times: 45)
