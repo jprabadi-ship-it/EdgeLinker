@@ -96,7 +96,7 @@ struct Layout: Equatable {
 
     /// 実際の配置のまま通り抜けたときに出てくる位置。
     /// 向かい合う辺（左→右など）は、同じ高さ・同じ横位置へまっすぐ抜ける。
-    /// 並んだ画面の同じ辺どうし（上→上など）は、左端は左端に、上端は上端に合わせ、向きを変えない。
+    /// 並んだ画面の同じ辺どうし（上→上など）は、向きを変えず、辺の端から端までを行き先の端から端へ対応させる。
     /// 曲がるつなぎ方（上→左など）は、近いほうの角を軸に、角からの距離を保って回り込む。
     /// どちらも、行き先の空いている部分から外れたら、いちばん近い所に寄せる。
     /// 行き先が隣の画面で全部ふさがっているときは、辺全体を使う。
@@ -110,7 +110,7 @@ struct Layout: Equatable {
         let overlap = min(s.upperBound, t.upperBound) - max(s.lowerBound, t.lowerBound) > 1
         var wanted = position
         if parallel {
-            if from.side == to.side && !overlap { wanted = t.lowerBound + position - s.lowerBound }
+            if from.side == to.side && !overlap { wanted = t.lowerBound + (position - s.lowerBound) / (s.upperBound - s.lowerBound) * (t.upperBound - t.lowerBound) }
         } else {
             var nearest = CGFloat.infinity
             for (sEnd, sPoint) in Self.ends(source.bounds, from.side) {
