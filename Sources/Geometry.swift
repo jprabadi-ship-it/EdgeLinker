@@ -60,6 +60,16 @@ struct Layout: Equatable {
         side.isVertical ? r.minY...r.maxY : r.minX...r.maxX
     }
 
+    /// 辺の両端と、その場所。
+    private static func ends(_ r: CGRect, _ side: Side) -> [(CGFloat, CGPoint)] {
+        switch side {
+        case .left: [(r.minY, CGPoint(x: r.minX, y: r.minY)), (r.maxY, CGPoint(x: r.minX, y: r.maxY))]
+        case .right: [(r.minY, CGPoint(x: r.maxX, y: r.minY)), (r.maxY, CGPoint(x: r.maxX, y: r.maxY))]
+        case .top: [(r.minX, CGPoint(x: r.minX, y: r.minY)), (r.maxX, CGPoint(x: r.maxX, y: r.minY))]
+        case .bottom: [(r.minX, CGPoint(x: r.minX, y: r.maxY)), (r.maxX, CGPoint(x: r.maxX, y: r.maxY))]
+        }
+    }
+
     /// 辺のうち、隣の画面に接していない部分。
     func freeSegments(_ key: EdgeKey) -> [ClosedRange<CGFloat>] {
         guard let me = display(key.display) else { return [] }
@@ -84,32 +94,39 @@ struct Layout: Equatable {
         return free.filter { $0.upperBound - $0.lowerBound >= 2 }
     }
 
-    /// 空いている部分どうしを、長さの割合で対応させる。
+    /// 実際の配置のまま通り抜けたときに出てくる位置。
+    /// 向かい合う辺（左→右など）は、同じ高さ・同じ横位置へまっすぐ抜ける。
+    /// 曲がるつなぎ方（上→左、並んだ画面の上→上など）は、近いほうの角を軸に、角からの距離を保って回り込む。
+    /// どちらも、行き先の空いている部分から外れたら、いちばん近い所に寄せる。
     /// 行き先が隣の画面で全部ふさがっているときは、辺全体を使う。
     func map(from: EdgeKey, position: CGFloat, to: EdgeKey, reversed: Bool) -> CGPoint? {
-        guard let target = display(to.display) else { return nil }
-        let source = freeSegments(from)
+        guard let source = display(from.display), let target = display(to.display) else { return nil }
+        let s = Self.range(source.bounds, from.side), t = Self.range(target.bounds, to.side)
         var dest = freeSegments(to)
-        if dest.isEmpty { dest = [Self.range(target.bounds, to.side)] }
-        let sourceTotal = source.reduce(0) { $0 + $1.upperBound - $1.lowerBound }
-        guard sourceTotal > 0 else { return nil }
+        if dest.isEmpty { dest = [t] }
 
-        var passed: CGFloat = 0
-        for seg in source {
-            if position >= seg.upperBound { passed += seg.upperBound - seg.lowerBound }
-            else { passed += max(0, position - seg.lowerBound); break }
+        let parallel = from.side.isVertical == to.side.isVertical
+        let overlap = min(s.upperBound, t.upperBound) - max(s.lowerBound, t.lowerBound) > 1
+        var wanted = position
+        if !(parallel && (from.side != to.side || overlap)) {
+            var nearest = CGFloat.infinity
+            for (sEnd, sPoint) in Self.ends(source.bounds, from.side) {
+                for (tEnd, tPoint) in Self.ends(target.bounds, to.side) {
+                    let gap = hypot(sPoint.x - tPoint.x, sPoint.y - tPoint.y)
+                    guard gap < nearest else { continue }
+                    nearest = gap
+                    let distance = abs(position - sEnd)
+                    wanted = tEnd == t.lowerBound ? tEnd + distance : tEnd - distance
+                }
+            }
         }
-        var ratio = min(1, max(0, passed / sourceTotal))
-        if reversed { ratio = 1 - ratio }
+        if reversed { wanted = dest[0].lowerBound + dest[dest.count - 1].upperBound - wanted }
 
-        var remain = ratio * dest.reduce(0) { $0 + $1.upperBound - $1.lowerBound }
-        var along = dest[dest.count - 1].upperBound
-        for seg in dest {
-            let length = seg.upperBound - seg.lowerBound
-            if remain <= length { along = min(max(seg.lowerBound + remain, seg.lowerBound + 1), seg.upperBound - 2); break }
-            remain -= length
-        }
-        along = min(along, dest[dest.count - 1].upperBound - 2)
+        // 角の画素ちょうどに置くと、次の動きで別の辺に触れるので少し内側へ
+        let along = dest.map { seg -> CGFloat in
+            let margin = min(3, (seg.upperBound - seg.lowerBound) / 4)
+            return min(max(wanted, seg.lowerBound + margin), seg.upperBound - 1 - margin)
+        }.min { abs($0 - wanted) < abs($1 - wanted) }!
 
         let b = target.bounds, inset: CGFloat = 2
         return switch to.side {
@@ -132,8 +149,9 @@ struct Crosser {
 
     private var previous: CGPoint?
     private var pushing: (edge: EdgeKey, amount: CGFloat, time: TimeInterval)?
-    /// 着いた直後の辺。勢いのまま押し戻されて往復しないよう、離れるか押すのをやめるまで使わない。
-    private var arrival: (edge: EdgeKey, lastPush: TimeInterval)?
+    /// 着いた場所のそばの辺と、最後に押された時刻。勢いのまま往復したり、角で別の接続へ続けて移ったり
+    /// しないよう、離れるか押すのをやめるまで使わない。
+    private var arrival: [EdgeKey: TimeInterval] = [:]
 
     mutating func configure(layout: Layout, links: [Link]) {
         self.layout = layout
@@ -143,7 +161,7 @@ struct Crosser {
             if link.direction != .bToA { routes[a] = Route(to: b, reversed: link.reversed) }
             if link.direction != .aToB { routes[b] = Route(to: a, reversed: link.reversed) }
         }
-        previous = nil; pushing = nil; arrival = nil
+        previous = nil; pushing = nil; arrival = [:]
     }
 
     mutating func handle(location p: CGPoint, delta: CGVector, time: TimeInterval) -> (point: CGPoint, from: EdgeKey, to: EdgeKey)? {
@@ -152,9 +170,7 @@ struct Crosser {
         let b = screen.bounds
         let moved = previous.map { CGVector(dx: p.x - $0.x, dy: p.y - $0.y) } ?? delta
 
-        if let a = arrival, a.edge.display != screen.uuid || depth(p, b, a.edge.side) > 20 || time - a.lastPush > 0.3 {
-            arrival = nil
-        }
+        arrival = arrival.filter { $0.key.display == screen.uuid && depth(p, b, $0.key.side) <= 20 && time - $0.value <= 0.3 }
 
         // 端に当たって動けなかった分（外向き）が一番大きい辺を選ぶ
         var best: (edge: EdgeKey, over: CGFloat)?
@@ -174,7 +190,7 @@ struct Crosser {
             if let q = pushing, depth(p, b, q.edge.side) > 1.5 || q.edge.display != screen.uuid { pushing = nil }
             return nil
         }
-        if arrival?.edge == best.edge { arrival?.lastPush = time; return nil }
+        if arrival[best.edge] != nil { arrival[best.edge] = time; return nil }
         guard let route = routes[best.edge] else { pushing = nil; return nil }
         let position = best.edge.side.isVertical ? p.y : p.x
         guard layout.freeSegments(best.edge).contains(where: { $0.contains(position) }) else { pushing = nil; return nil }
@@ -185,7 +201,9 @@ struct Crosser {
         guard amount >= resistance,
               let point = layout.map(from: best.edge, position: position, to: route.to, reversed: route.reversed) else { return nil }
         pushing = nil
-        arrival = (route.to, time)
+        let landed = layout.display(route.to.display)!.bounds
+        arrival = [route.to: time]
+        for side in Side.allCases where depth(point, landed, side) <= 20 { arrival[EdgeKey(display: route.to.display, side: side)] = time }
         return (point, best.edge, route.to)
     }
 

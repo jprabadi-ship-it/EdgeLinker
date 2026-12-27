@@ -44,7 +44,7 @@ let far = Link(a: edge(pad, .left), b: edge(tall, .right))
 var s = Sim([far], at: CGPoint(x: -1500, y: 558))
 s.move(-20, 0, times: 12)
 check("iPad 左 → 縦画面 右へ1回だけ移る", s.hops.count == 1 && s.hops.first?.1 == key(tall, .right), s.hops)
-check("高さは割合で対応（真ん中→真ん中）", abs(s.p.y - (-982 + 960)) < 2, s.p)
+check("同じ高さへ抜ける", abs(s.p.y - 558) < 2, s.p)
 // 左 → 左 のように向きが折り返すつなぎ方では、勢いがそのまま着いた辺を外へ押す
 let uturn = Link(a: edge(tv, .left), b: edge(main_, .left))
 s = Sim([uturn], at: CGPoint(x: 10, y: -720)); s.move(-20, 0, times: 40)
@@ -76,6 +76,20 @@ s = Sim([rev], at: CGPoint(x: 640, y: -1400)); s.move(0, -20, times: 6)
 check("反転", abs(s.p.x - 1920) < 2, s.p)
 s = Sim([Link(a: edge(tv, .left), b: edge(tall, .left), direction: .aToB)], at: CGPoint(x: 10, y: -720)); s.move(-60, 0, times: 1)
 check("ふさがった辺も行き先にはできる", s.hops.count == 1 && s.p.x >= 2560 && s.p.x < 2570, s.p)
+
+// 角の近くだけ空いている辺から出ても、行き先の真ん中へ飛ばない
+func land(_ d: Display, _ sd: Side, _ at: CGFloat, _ d2: Display, _ s2: Side, _ r: Bool = false) -> CGPoint { layout.map(from: key(d, sd), position: at, to: key(d2, s2), reversed: r)! }
+check("主画面 右下 → 縦画面の下の端", land(main_, .right, 1189, tall, .left) == CGPoint(x: 2562, y: 934), land(main_, .right, 1189, tall, .left))
+check("テレビ 右上 → 縦画面の上の端", land(tv, .right, -1211, tall, .left) == CGPoint(x: 2562, y: -979), land(tv, .right, -1211, tall, .left))
+check("主画面 左下 → iPad の下の端", land(main_, .left, 1278, pad, .right) == CGPoint(x: -3, y: 1112), land(main_, .left, 1278, pad, .right))
+check("テレビ 左 → iPad の上の端", land(tv, .left, -720, pad, .right) == CGPoint(x: -3, y: 3), land(tv, .left, -720, pad, .right))
+check("iPad 上 → 主画面 上は、間の角から同じ距離", land(pad, .top, -382, main_, .top) == CGPoint(x: 382, y: 2), land(pad, .top, -382, main_, .top))
+check("テレビ 左 → iPad 上は、角を曲がる", land(tv, .left, -300, pad, .top) == CGPoint(x: -300, y: 2), land(tv, .left, -300, pad, .top))
+let chain = [Link(a: edge(tv, .left), b: edge(pad, .right), direction: .aToB), Link(a: edge(pad, .top), b: edge(main_, .top), direction: .aToB)]
+s = Sim(chain, at: CGPoint(x: 10, y: -1300)); s.move(-20, -12, times: 45)
+check("角に着いた勢いで、続けて別の接続へ移らない", s.hops.count == 1, s.hops)
+s.move(0, 0, times: 1, dt: 0.5); s.move(0, -20, times: 4)
+check("一息おけば、その接続も使える", s.hops.count == 2, s.hops)
 
 // 全部の辺の組み合わせで、着く場所が必ず相手の画面の中にある
 var bad = 0
